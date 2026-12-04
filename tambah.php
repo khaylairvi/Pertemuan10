@@ -1,75 +1,168 @@
 <?php
 require 'koneksi.php';
 
-// Ambil daftar kategori
-$kategori = mysqli_query($koneksi, 'SELECT id_kategori, nama_kategori FROM kategori ORDER BY nama_kategori');
+if (isset($_POST['simpan'])) {
 
-$error = '';
-$nama = trim($_POST['nama_produk'] ?? '');
-$hargaInput = $_POST['harga'] ?? '';
-$stokInput = $_POST['stok'] ?? '';
-$kategoriInput = $_POST['id_kategori'] ?? '';
+    $nama_produk = mysqli_real_escape_string(
+        $koneksi,
+        $_POST['nama_produk']
+    );
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $harga = filter_var($hargaInput, FILTER_VALIDATE_FLOAT);
-    $stok = filter_var($stokInput, FILTER_VALIDATE_INT);
-    $idKategori = filter_var($kategoriInput, FILTER_VALIDATE_INT);
+    $merek = mysqli_real_escape_string(
+        $koneksi,
+        $_POST['merek']
+    );
 
-    // Validasi input
-    if ($nama === '' || $harga === false || $harga <= 0 || $stok === false || $stok < 0 || $idKategori === false || $idKategori < 1) {
-        $error = '❌ Isi semua data dengan benar! Harga harus positif, stok tidak boleh negatif.';
-    } else {
-        // Cek apakah kategori ada di database
-        $cek = mysqli_prepare($koneksi, 'SELECT COUNT(*) AS jumlah FROM kategori WHERE id_kategori = ?');
-        mysqli_stmt_bind_param($cek, 'i', $idKategori);
-        mysqli_stmt_execute($cek);
-        mysqli_stmt_bind_result($cek, $jumlahKategori);
-        mysqli_stmt_fetch($cek);
-        mysqli_stmt_close($cek);
+    $id_kategori = $_POST['id_kategori'];
 
-        if ($jumlahKategori == 0) {
-            $error = '❌ Kategori tidak ditemukan!';
-        } else {
-            // Simpan ke database pakai Prepared Statement
-            $sql = 'INSERT INTO produk (id_kategori, nama_produk, harga, stok) VALUES (?, ?, ?, ?)';
-            $stmt = mysqli_prepare($koneksi, $sql);
-            mysqli_stmt_bind_param($stmt, 'isdi', $idKategori, $nama, $harga, $stok);
-            mysqli_stmt_execute($stmt);
-            mysqli_stmt_close($stmt);
-            
-            header('Location: index.php');
-            exit;
-        }
-    }
+    $harga = $_POST['harga'];
+    $stok = $_POST['stok'];
+
+    $sql = "INSERT INTO produk
+            (nama_produk, merek, id_kategori, harga, stok)
+            VALUES
+            ('$nama_produk', '$merek', '$id_kategori', '$harga', '$stok')";
+
+    mysqli_query($koneksi, $sql);
+
+    header("Location: index.php");
+    exit;
 }
+
+$sql_kategori = "SELECT id_kategori, nama_kategori
+                 FROM kategori
+                 ORDER BY id_kategori";
+
+$kategori = mysqli_query($koneksi, $sql_kategori);
 ?>
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="id">
+
 <head>
-    <meta charset="utf-8">
+    <meta charset="UTF-8">
     <title>Tambah Produk</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            width: 500px;
+            margin: 50px auto;
+            color: #444;
+        }
+
+        h1 {
+            border-bottom: 2px solid #49a9bd;
+            padding-bottom: 10px;
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+            margin-bottom: 5px;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        button,
+        a {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 10px 18px;
+            text-decoration: none;
+            border: none;
+            cursor: pointer;
+        }
+
+        button {
+            background: #43a6b8;
+            color: white;
+        }
+
+        a {
+            background: #ddd;
+            color: #333;
+        }
+    </style>
 </head>
+
 <body>
-    <h1>Tambah Produk Baru</h1>
-    <?php if ($error !== ''): ?><p style="color:red"><?= e($error) ?></p><?php endif; ?>
-    
+
+    <h1>Tambah Produk</h1>
+
     <form method="post">
-        <p>Nama Produk: <input type="text" name="nama_produk" value="<?= e($nama) ?>" required></p>
-        <p>Harga: <input type="number" name="harga" min="0.01" step="0.01" value="<?= e($hargaInput) ?>" required></p>
-        <p>Stok: <input type="number" name="stok" min="0" step="1" value="<?= e($stokInput) ?>" required></p>
-        <p>Kategori: 
-            <select name="id_kategori" required>
-                <option value="">-- Pilih Kategori --</option>
-                <?php while ($item = mysqli_fetch_assoc($kategori)): ?>
-                    <option value="<?= e($item['id_kategori']) ?>" 
-                        <?= ($kategoriInput == $item['id_kategori']) ? 'selected' : '' ?>>
-                        <?= e($item['nama_kategori']) ?>
-                    </option>
-                <?php endwhile; ?>
-            </select>
-        </p>
-        <p><button type="submit">✅ Simpan Produk</button></p>
+
+        <label>Nama Produk</label>
+
+        <input
+            type="text"
+            name="nama_produk"
+            placeholder="Masukkan nama produk"
+            required
+        >
+
+        <label>Merek</label>
+
+        <input
+            type="text"
+            name="merek"
+            placeholder="Masukkan merek"
+            required
+        >
+
+        <label>Kategori</label>
+
+        <select name="id_kategori" required>
+
+            <option value="">
+                -- Pilih Kategori --
+            </option>
+
+            <?php while ($row = mysqli_fetch_assoc($kategori)): ?>
+
+                <option value="<?= e($row['id_kategori']) ?>">
+                    <?= e($row['nama_kategori']) ?>
+                </option>
+
+            <?php endwhile; ?>
+
+        </select>
+
+        <label>Harga</label>
+
+        <input
+            type="number"
+            name="harga"
+            placeholder="Masukkan harga"
+            min="0"
+            required
+        >
+
+        <label>Stok</label>
+
+        <input
+            type="number"
+            name="stok"
+            placeholder="Masukkan stok"
+            min="0"
+            required
+        >
+
+        <button type="submit" name="simpan">
+            Simpan
+        </button>
+
+        <a href="index.php">
+            Kembali
+        </a>
+
     </form>
-    <p><a href="index.php">⬅️ Kembali ke Daftar</a></p>
+
 </body>
+
 </html>

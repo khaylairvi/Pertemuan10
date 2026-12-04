@@ -1,94 +1,186 @@
 <?php
 require 'koneksi.php';
 
-// Ambil ID dari URL
-$id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
-if ($id === false || $id === null || $id < 1) {
-    http_response_code(400);
-    exit('❌ ID produk tidak valid.');
+$id = $_GET['id'] ?? 0;
+
+$sql = "SELECT *
+        FROM produk
+        WHERE id_produk = '$id'";
+
+$hasil = mysqli_query($koneksi, $sql);
+$data = mysqli_fetch_assoc($hasil);
+
+if (!$data) {
+    exit('Data produk tidak ditemukan.');
 }
 
-// Ambil data produk yang akan diedit
-$ambil = mysqli_prepare($koneksi, 'SELECT * FROM produk WHERE id_produk = ?');
-mysqli_stmt_bind_param($ambil, 'i', $id);
-mysqli_stmt_execute($ambil);
-$hasilProduk = mysqli_stmt_get_result($ambil);
-$produk = mysqli_fetch_assoc($hasilProduk);
-mysqli_stmt_close($ambil);
+if (isset($_POST['simpan'])) {
 
-if (!$produk) {
-    http_response_code(404);
-    exit('❌ Produk tidak ditemukan.');
+    $nama_produk = mysqli_real_escape_string(
+        $koneksi,
+        $_POST['nama_produk']
+    );
+
+    $merek = mysqli_real_escape_string(
+        $koneksi,
+        $_POST['merek']
+    );
+
+    $id_kategori = $_POST['id_kategori'];
+    $harga = $_POST['harga'];
+    $stok = $_POST['stok'];
+
+    $sql = "UPDATE produk SET
+                nama_produk = '$nama_produk',
+                merek = '$merek',
+                id_kategori = '$id_kategori',
+                harga = '$harga',
+                stok = '$stok'
+            WHERE id_produk = '$id'";
+
+    mysqli_query($koneksi, $sql);
+
+    header("Location: index.php");
+    exit;
 }
 
-// Ambil daftar kategori
-$kategori = mysqli_query($koneksi, 'SELECT id_kategori, nama_kategori FROM kategori ORDER BY nama_kategori');
+$sql_kategori = "SELECT id_kategori, nama_kategori
+                 FROM kategori
+                 ORDER BY id_kategori";
 
-// Isi awal dengan data yang ada
-$nama = trim($_POST['nama_produk'] ?? $produk['nama_produk']);
-$error = '';
-$hargaInput = $_POST['harga'] ?? $produk['harga'];
-$stokInput = $_POST['stok'] ?? $produk['stok'];
-$kategoriInput = $_POST['id_kategori'] ?? $produk['id_kategori'];
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $harga = filter_var($hargaInput, FILTER_VALIDATE_FLOAT);
-    $stok = filter_var($stokInput, FILTER_VALIDATE_INT);
-    $idKategori = filter_var($kategoriInput, FILTER_VALIDATE_INT);
-
-    if ($nama === '' || $harga === false || $harga <= 0 || $stok === false || $stok < 0 || $idKategori === false || $idKategori < 1) {
-        $error = '❌ Isi semua data dengan benar!';
-    } else {
-        // Cek kategori
-        $cek = mysqli_prepare($koneksi, 'SELECT COUNT(*) AS jumlah FROM kategori WHERE id_kategori = ?');
-        mysqli_stmt_bind_param($cek, 'i', $idKategori);
-        mysqli_stmt_execute($cek);
-        mysqli_stmt_bind_result($cek, $jumlahKategori);
-        mysqli_stmt_fetch($cek);
-        mysqli_stmt_close($cek);
-
-        if ($jumlahKategori == 0) {
-            $error = '❌ Kategori tidak ditemukan.';
-        } else {
-            // Update data
-            $sql = 'UPDATE produk SET id_kategori = ?, nama_produk = ?, harga = ?, stok = ? WHERE id_produk = ?';
-            $stmt = mysqli_prepare($koneksi, $sql);
-            mysqli_stmt_bind_param($stmt, 'isdii', $idKategori, $nama, $harga, $stok, $id);
-            mysqli_stmt_execute($stmt);
-            mysqli_stmt_close($stmt);
-            
-            header('Location: index.php');
-            exit;
-        }
-    }
-}
+$kategori = mysqli_query($koneksi, $sql_kategori);
 ?>
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="id">
+
 <head>
-    <meta charset="utf-8">
+    <meta charset="UTF-8">
     <title>Edit Produk</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            width: 500px;
+            margin: 50px auto;
+            color: #444;
+        }
+
+        h1 {
+            border-bottom: 2px solid #49a9bd;
+            padding-bottom: 10px;
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+            margin-bottom: 5px;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        button,
+        a {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 10px 18px;
+            text-decoration: none;
+            border: none;
+            cursor: pointer;
+        }
+
+        button {
+            background: #43a6b8;
+            color: white;
+        }
+
+        a {
+            background: #ddd;
+            color: #333;
+        }
+    </style>
 </head>
+
 <body>
+
     <h1>Edit Produk</h1>
-    <?php if ($error !== ''): ?><p style="color:red"><?= e($error) ?></p><?php endif; ?>
-    
+
     <form method="post">
-        <p>Nama Produk: <input type="text" name="nama_produk" value="<?= e($nama) ?>" required></p>
-        <p>Harga: <input type="number" name="harga" min="0.01" step="0.01" value="<?= e($hargaInput) ?>" required></p>
-        <p>Stok: <input type="number" name="stok" min="0" step="1" value="<?= e($stokInput) ?>" required></p>
-        <p>Kategori:
-            <select name="id_kategori" required>
-                <?php while ($item = mysqli_fetch_assoc($kategori)): ?>
-                    <option value="<?= e($item['id_kategori']) ?>"
-                        <?= ($kategoriInput == $item['id_kategori']) ? 'selected' : '' ?>>
-                        <?= e($item['nama_kategori']) ?>
-                    </option>
-                <?php endwhile; ?>
-            </select>
-        </p>
-        <p><button type="submit">💾 Simpan Perubahan</button></p>
+
+        <label>Nama Produk</label>
+
+        <input
+            type="text"
+            name="nama_produk"
+            value="<?= e($data['nama_produk']) ?>"
+            required
+        >
+
+        <label>Merek</label>
+
+        <input
+            type="text"
+            name="merek"
+            value="<?= e($data['merek']) ?>"
+            required
+        >
+
+        <label>Kategori</label>
+
+        <select name="id_kategori" required>
+
+            <option value="">
+                -- Pilih Kategori --
+            </option>
+
+            <?php while ($row = mysqli_fetch_assoc($kategori)): ?>
+
+                <option
+                    value="<?= e($row['id_kategori']) ?>"
+                    <?= $row['id_kategori'] == $data['id_kategori'] ? 'selected' : '' ?>
+                >
+                    <?= e($row['nama_kategori']) ?>
+                </option>
+
+            <?php endwhile; ?>
+
+        </select>
+
+        <label>Harga</label>
+
+        <input
+            type="number"
+            name="harga"
+            value="<?= e($data['harga']) ?>"
+            min="0"
+            required
+        >
+
+        <label>Stok</label>
+
+        <input
+            type="number"
+            name="stok"
+            value="<?= e($data['stok']) ?>"
+            min="0"
+            required
+        >
+
+        <button type="submit" name="simpan">
+            Simpan Perubahan
+        </button>
+
+        <a href="index.php">
+            Kembali
+        </a>
+
     </form>
-    <p><a href="index.php">⬅️ Kembali ke Daftar</a></p>
+
 </body>
+
 </html>
